@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 230" role="img" aria-labelledby="title description">
+  <title id="title">Desktop Snow weather modes</title>
+  <desc id="description">Four atmospheric desktop weather modes: Snow, Autumn leaves, Rain and Cherry blossom.</desc>
+  <defs>
+    <linearGradient id="card" x2="0" y2="1"><stop stop-color="#17243a"/><stop offset="1" stop-color="#101827"/></linearGradient>
+    <linearGradient id="snow" x2="0" y2="1"><stop stop-color="#eaf6ff"/><stop offset="1" stop-color="#9fcfff"/></linearGradient>
+  </defs>
+  <rect width="1040" height="230" rx="20" fill="#0d1523"/>
+  <g transform="translate(14 14)" font-family="Segoe UI,Arial,sans-serif">
+    <g transform="translate(0)"><rect width="244" height="202" rx="16" fill="url(#card)" stroke="#2b3d58"/>
+      <rect x="18" y="18" width="208" height="112" rx="10" fill="#182a44"/>
+      <path d="M27 100Q54 91 80 100T133 100T185 100T217 100v19H27Z" fill="url(#snow)"/>
+      <g fill="#f5fbff"><circle cx="49" cy="41" r="3"/><circle cx="80" cy="74" r="2"/><circle cx="107" cy="39" r="2.5"/><circle cx="149" cy="62" r="3"/><circle cx="192" cy="42" r="2"/><circle cx="177" cy="91" r="2"/></g>
+      <text x="20" y="164" fill="#f0f6ff" font-size="17" font-weight="700">Snow</text><text x="20" y="185" fill="#9bacbf" font-size="12">Soft flakes and settling drifts</text>
+    </g>
+    <g transform="translate(256)"><rect width="244" height="202" rx="16" fill="url(#card)" stroke="#45364a"/>
+      <rect x="18" y="18" width="208" height="112" rx="10" fill="#282941"/>
+      <path d="M27 100Q54 91 80 100T133 100T185 100T217 100v19H27Z" fill="#c78a53" fill-opacity=".8"/>
+      <g fill="#f4aa55"><path d="M54 39q20 7 5 20q-14 8-5-20Z"/><path d="M99 69q19 9 3 21q-13 6-3-21Z"/><path d="M143 37q18 7 3 19q-13 7-3-19Z"/><path d="M188 68q17 9 2 19q-12 5-2-19Z"/></g>
+      <text x="20" y="164" fill="#f0f6ff" font-size="17" font-weight="700">Autumn leaves</text><text x="20" y="185" fill="#9bacbf" font-size="12">Warm color with a gentle tumble</text>
+    </g>
+    <g transform="translate(512)"><rect width="244" height="202" rx="16" fill="url(#card)" stroke="#2c405a"/>
+      <rect x="18" y="18" width="208" height="112" rx="10" fill="#162c43"/>
+      <path d="M27 100Q54 91 80 100T133 100T185 100T217 100v19H27Z" fill="#7fa4bd" fill-opacity=".6"/>
+      <g stroke="#9bd2ff" stroke-width="2" stroke-linecap="round"><path d="M48 37l-5 18"/><path d="M77 59l-5 18"/><path d="M104 34l-5 18"/><path d="M132 65l-5 18"/><path d="M161 42l-5 18"/><path d="M193 57l-5 18"/><path d="M60 82l-4 14"/><path d="M181 86l-4 14"/></g>
+      <text x="20" y="164" fill="#f0f6ff" font-size="17" font-weight="700">Rain</text><text x="20" y="185" fill="#9bacbf" font-size="12">Slanted drops and window trails</text>
+    </g>
+    <g transform="translate(768)"><rect width="244" height="202" rx="16" fill="url(#card)" stroke="#49334a"/>
+      <rect x="18" y="18" width="208" height="112" rx="10" fill="#30263f"/>
+      <path d="M27 100Q54 91 80 100T133 100T185 100T217 100v19H27Z" fill="#edb7ca" fill-opacity=".8"/>
+      <g fill="#ffbfd4"><path d="M57 37q18 11 2 23q-17-6-2-23Z"/><path d="M93 68q17 9 2 22q-15-5-2-22Z"/><path d="M143 38q19 9 3 23q-16-6-3-23Z"/><path d="M189 68q18 11 2 23q-15-6-2-23Z"/></g>
+      <text x="20" y="164" fill="#f0f6ff" font-size="17" font-weight="700">Cherry blossom</text><text x="20" y="185" fill="#9bacbf" font-size="12">Petals drift and fade into the scene</text>
+    </g>
+  </g>
+</svg>

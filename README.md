@@ -1,49 +1,82 @@
-<p align="center"><img src="assets/banner.svg" alt="Desktop Snow" width="100%"></p>
+<p align="center"><img src="assets/banner.svg" alt="Desktop Snow — atmospheric weather, right on your desktop" width="100%"></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6" alt="Windows">
-  <img src="https://img.shields.io/badge/macOS-supported-000000?logo=apple" alt="macOS">
-  <img src="https://img.shields.io/badge/Python-PySide6-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/macOS-supported-111827?logo=apple" alt="macOS">
+  <img src="https://img.shields.io/badge/Python-PySide6-3776AB?logo=python&logoColor=white" alt="Python and PySide6">
+  <img src="https://img.shields.io/badge/Privacy-local%20settings-7C9DC5" alt="Local settings">
 </p>
 
-## ✨ See it move
-<p align="center"><img src="assets/demo.gif" alt="Snow piling and collapsing under the pointer" width="100%"></p>
-<p align="center"><sub>Demo rendered by the app’s own drawing code on a mock desktop.</sub></p>
+## Weather that belongs on your desktop
 
-## 💙 Why I created this
-I love snow effects. The apps I use every day, like LeetCode, Google and Claude, have a way of adding little seasonal animations that make an ordinary screen feel alive. Those small moments are trending, and I always caught myself stopping to watch and play with them.
+Desktop Snow adds a quiet, interactive weather layer to your Windows or Mac desktop. Snow settles on window edges, leaves and petals drift past, and rain traces the tops of your windows. The overlay stays click-through until you reach a drift or snowball.
 
-Then I thought: **why should the snow stay inside one app? What if it could fall on my whole desktop, and what if I built it myself?**
+Choose one weather mode or blend two. Tune intensity, wind and opacity, then let the scene run in the background while you work.
 
-So I did. Desktop Snow lets it settle on your windows, crumble when you touch it and keep drifting while you code, study or just take a break. I made it for snow lovers like me, and for friends who enjoy a bit of magic on their screen.
+## See it in action
 
-<sub>An independent personal project, not affiliated with or endorsed by LeetCode, Google or Anthropic.</sub>
+<p align="center"><img src="assets/desktop-preview.jpg" alt="A snowy desktop with drifting flakes and tiny snowmen" width="100%"></p>
+<p align="center"><sub>Desktop Snow running over a winter desktop.</sub></p>
 
-## ❄️ Features
-- **Soft piles** that build up on your windows, taskbar or Dock
-- **Touch to collapse:** hover to crumble a pile, click for a bigger drop
-- **Gentle drift:** flakes move away from your pointer
-- **One-click control** from the tray or menu bar
+<p align="center"><img src="assets/demo.gif" alt="Snow settling on windows and parting under the cursor" width="100%"></p>
+<p align="center"><sub>Snow settles on window edges, then parts and sprays when you sweep through it.</sub></p>
 
-## 📸 Preview
-| Snow settled | Hover to collapse | Another pile falls |
-|---|---|---|
-| ![Settled snow](assets/snow-piled.png) | ![Collapse](assets/screenshot.png) | ![Second collapse](assets/second-collapse.png) |
+## Four ways to change the atmosphere
 
-## Get it
-Open the **[Actions](https://github.com/shankar-irla/desktop-snow/actions)** tab, pick the latest successful **Build apps** run and download the file for your system (GitHub login needed).
+<p align="center"><img src="assets/weather-modes.svg" alt="Snow, autumn leaves, rain, and cherry blossom weather modes" width="100%"></p>
 
-- **Windows:** unzip and run `DesktopSnow.exe`.
-- **Mac (Apple silicon):** unzip until you see `DesktopSnow.app`. It is unsigned, so if macOS blocks it, go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+- **Snow:** soft flakes, window-edge drifts, rolling snowballs and little snowmen.
+- **Autumn leaves:** warm leaves tumble and gather in light drifts.
+- **Rain:** slanted rain and delicate trails that run down window edges.
+- **Cherry blossom:** pink petals drift, fade and gather softly.
+- **Blend two modes:** make a snowfall with blossom, rain with leaves, or any other pairing.
 
-Or run from source:
+## Tune the details
+
+<p align="center"><img src="assets/preferences-preview.png" alt="Desktop Snow preferences for weather, intensity, wind, opacity, interaction, melting and privacy" width="460"></p>
+
+- Adjust **intensity**, **wind** and **opacity** from Preferences or use a quick mood preset.
+- Enable gentle melt so drifts recede over time.
+- Keep cursor play on, or make the overlay passive.
+- Pause when a full-screen app is active.
+- Hide effects from screenshots and screen sharing by default. Turn the setting off to include them.
+- Control weather from the system tray or menu bar. Settings stay on this device.
+
+## A peek under the snow
+
+Each particle has its own pace and phase. Surface checks let the weather settle on window edges while the overlay remains transparent everywhere else.
+
+<p align="center"><img src="assets/code-highlight.svg" alt="Code view of the surface collision check in desktop_snow.py" width="100%"></p>
+
+```python
+def surface_at(self, x, old_y, new_y, use_pile=True):
+    for surface in self.surfaces:
+        key, pile, left, top, segs = surface
+        if not any(a <= x <= b for a, b in segs):
+            continue
+        index = min(max(int((x - left) // STEP), 0), len(pile) - 1)
+        edge = top - pile[index] if use_pile else top
+        if old_y <= edge <= new_y:
+            return surface
+```
+
+The full particle simulation lives in [`desktop_snow.py`](desktop_snow.py#L143).
+
+## Run from source
 
 ```bash
 pip install -r requirements.txt
 python desktop_snow.py
 ```
 
----
+Use the **[Actions](https://github.com/shankar-irla/desktop-snow/actions)** tab to download the latest build artifact.
+
+- **Windows:** extract the artifact and run `DesktopSnow.exe`.
+- **macOS:** extract `DesktopSnow-mac.zip`, then open `DesktopSnow.app`. The app is unsigned; if macOS blocks it, use **System Settings → Privacy & Security → Open Anyway**.
+
+## Project notes
+
+Desktop Snow is an independent project. It does not collect data, use accounts or make network requests. It is inspired by the small seasonal details that make a desktop feel alive and is not affiliated with SnowHush or any other desktop weather app.
 
 <p align="center">
   <b>Designed &amp; developed by I G Siva Shankar and Vivek Chittibothula</b><br>

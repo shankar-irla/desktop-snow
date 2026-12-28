@@ -88,3 +88,19 @@ else:
 
     def keep_on_top(widget, level=0):
         user32.SetWindowPos(int(widget.winId()), wt.HWND(-1), 0, 0, 0, 0, 0x13)
+
+
+def set_capture_visible(widget, visible):
+    """Whether OS screenshots and screen sharing include this overlay."""
+    if MAC:
+        try:
+            _window(widget).setSharingType_(1 if visible else 0)
+            return True
+        except Exception:
+            return False
+    try:
+        # WDA_EXCLUDEFROMCAPTURE keeps the desktop private in Win10 2004+.
+        return bool(user32.SetWindowDisplayAffinity(
+            wt.HWND(int(widget.winId())), 0 if visible else 0x11))
+    except (AttributeError, OSError):
+        return False

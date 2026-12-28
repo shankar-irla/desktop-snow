@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 370" role="img" aria-labelledby="title description">
+  <title id="title">Surface-aware snow physics</title>
+  <desc id="description">A code view of the simulation checking when a particle crosses the top edge of a desktop window.</desc>
+  <defs><linearGradient id="top" x2="1"><stop stop-color="#18243a"/><stop offset="1" stop-color="#101827"/></linearGradient></defs>
+  <rect width="1080" height="370" rx="18" fill="#0e1624" stroke="#2b3a52"/>
+  <path d="M0 55h1080" stroke="#26364e"/>
+  <circle cx="24" cy="28" r="5" fill="#ef7d84"/><circle cx="42" cy="28" r="5" fill="#e9b65f"/><circle cx="60" cy="28" r="5" fill="#72c7a0"/>
+  <text x="82" y="33" fill="#a8b9cf" font-family="Segoe UI,Arial,sans-serif" font-size="13">desktop_snow.py</text>
+  <rect x="704" y="13" width="352" height="30" rx="8" fill="url(#top)"/>
+  <text x="720" y="33" fill="#7daee2" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.5">SURFACE-AWARE PHYSICS</text>
+  <g font-family="Consolas,Menlo,monospace" font-size="16">
+    <g fill="#65758c" text-anchor="end">
+      <text x="62" y="95">143</text><text x="62" y="126">144</text><text x="62" y="157">145</text><text x="62" y="188">146</text><text x="62" y="219">147</text><text x="62" y="250">148</text><text x="62" y="281">149</text><text x="62" y="312">150</text><text x="62" y="343">151</text>
+    </g>
+    <text x="86" y="95" fill="#c792ea">def</text><text x="120" y="95" fill="#8bd5ca">surface_at</text><text x="226" y="95" fill="#e8edf5">(self, x, old_y, new_y, use_pile=True):</text>
+    <text x="120" y="126" fill="#c792ea">for</text><text x="156" y="126" fill="#e8edf5"> surface </text><text x="242" y="126" fill="#c792ea">in</text><text x="268" y="126" fill="#e8edf5"> self.surfaces:</text>
+    <text x="155" y="157" fill="#e8edf5">key, pile, left, top, segs = surface</text>
+    <text x="155" y="188" fill="#c792ea">if</text><text x="181" y="188" fill="#e8edf5"> </text><text x="190" y="188" fill="#82cfff">not</text><text x="224" y="188" fill="#e8edf5"> </text><text x="233" y="188" fill="#f4c16d">any</text><text x="267" y="188" fill="#e8edf5">(a &lt;= x &lt;= b </text><text x="389" y="188" fill="#c792ea">for</text><text x="423" y="188" fill="#e8edf5"> a, b </text><text x="477" y="188" fill="#c792ea">in</text><text x="503" y="188" fill="#e8edf5"> segs):</text>
+    <text x="190" y="219" fill="#c792ea">continue</text>
+    <text x="155" y="250" fill="#e8edf5">i = min(max(int((x - left) // STEP), 0), len(pile) - 1)</text>
+    <text x="155" y="281" fill="#e8edf5">edge = top - pile[i] </text><text x="352" y="281" fill="#c792ea">if</text><text x="378" y="281" fill="#e8edf5"> use_pile </text><text x="464" y="281" fill="#c792ea">else</text><text x="506" y="281" fill="#e8edf5"> top</text>
+    <text x="155" y="312" fill="#c792ea">if</text><text x="181" y="312" fill="#e8edf5"> old_y &lt;= edge &lt;= new_y:</text>
+    <text x="190" y="343" fill="#c792ea">return</text><text x="258" y="343" fill="#e8edf5"> surface</text>
+  </g>
+</svg>

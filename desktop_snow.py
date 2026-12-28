@@ -1,15 +1,25 @@
-"""Desktop Snow: calm snowfall that settles on windows and crumbles at your touch."""
-import math, random, sys
+"""Desktop Snow: a quiet, interactive weather layer for your desktop."""
+import math
+import random
+import sys
 
-from PySide6.QtCore import Qt, QTimer, QPointF, QElapsedTimer
-from PySide6.QtGui import (QColor, QCursor, QIcon, QPainter, QPainterPath, QPen,
-                           QPixmap, QRadialGradient)
+from PySide6.QtCore import Qt, QTimer, QPointF, QElapsedTimer, QSettings
+from PySide6.QtGui import (
+    QAction, QActionGroup, QColor, QCursor, QIcon, QPainter, QPainterPath, QPen,
+    QPixmap, QRadialGradient,
+)
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 import system
 from effects import Balls, Toggle
+from preferences import PreferencesDialog, WEATHER
 
-STEP, MAX_PILE, FLAKES = 5, 13, 130
+STEP, MAX_PILE, FLAKE_CAP = 5, 13, 240
+DEFAULTS = {
+    "mode": "Snow", "mix": "", "intensity": 1.0, "wind": 0,
+    "opacity": 100, "interaction": True, "melt": False,
+    "pause_fullscreen": True, "hide_capture": True,
+}
 
 
 def sprite(size, alpha):
@@ -28,21 +38,34 @@ def sprite(size, alpha):
     return pm
 
 
-def subtract(segments, a, b):
-    out = []
-    for s, e in segments:
-        if b <= s or a >= e:
-            out.append((s, e))
-            continue
-        if s < a:
-            out.append((s, a))
-        if b < e:
-            out.append((b, e))
-    return out
+def load_preferences():
+    stored = QSettings("Irla Studio", "Desktop Snow")
+    result = dict(DEFAULTS)
+    for key, default in DEFAULTS.items():
+        value = stored.value(key, default)
+        try:
+            if isinstance(default, bool):
+                result[key] = str(value).lower() in ("1", "true", "yes", "on")
+            elif isinstance(default, float):
+                result[key] = float(value)
+            elif isinstance(default, int):
+                result[key] = int(value)
+            else:
+                result[key] = str(value)
+        except (TypeError, ValueError):
+            result[key] = default
+    if result["mode"] not in WEATHER:
+        result["mode"] = DEFAULTS["mode"]
+    if result["mix"] not in WEATHER or result["mix"] == result["mode"]:
+        result["mix"] = ""
+    result["intensity"] = max(.25, min(1.8, result["intensity"]))
+    result["wind"] = max(-100, min(100, result["wind"]))
+    result["opacity"] = max(20, min(100, result["opacity"]))
+    return result
 
 
 class Snow(QWidget):
-    def __init__(self, screen, sprites):
+    def __init__(self, screen, sprites, config):
         super().__init__()
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint |
                             Qt.Tool | Qt.WindowDoesNotAcceptFocus)
@@ -52,19 +75,39 @@ class Snow(QWidget):
         area = screen.availableGeometry()
         self.roof = area.top() - screen.geometry().top()
         self.ground = area.bottom() - screen.geometry().top() + 1
-        self.sprites, self.piles, self.surfaces = sprites, {}, []
-        self.clumps, self.slides, self.fullscreen = [], {}, False
+        self.sprites, self.config = sprites, config
+        self.piles, self.surfaces = {}, []
+        self.clumps, self.slides, self.rain_streaks = [], {}, []
+        self.fullscreen = self.paused = False
         self.t, self.mouse, self.wind_x, self.was_down = 0.0, None, 0.0, False
-        self.flakes = [self.flake(random.uniform(0, self.height())) for _ in range(FLAKES)]
+        self.flakes = [self.flake(random.uniform(0, self.height())) for _ in range(FLAKE_CAP)]
         self.balls = Balls(self)
         self.show()
         system.keep_on_top(self)
         system.click_through(self, True)
+        system.set_capture_visible(self, not config["hide_capture"])
 
-    def flake(self, y=-10):
-        i = random.choices(range(len(self.sprites)), weights=(8, 6, 4, 2))[0]
-        return [random.uniform(0, self.width()), y, 22 + i * 13 + random.random() * 10,
-                random.uniform(0, 6.28), i, 0.0]
+    @property
+    def weather(self):
+        return [self.config["mode"]] + ([self.config["mix"]] if self.config["mix"] else [])
+
+    def flake(self, y=-10, kind=None):
+        kind = kind or random.choice(self.weather)
+        if kind == "Rain":
+            speed = random.uniform(520, 900)
+            life = 30.0
+        elif kind == "Autumn leaves":
+            speed = random.uniform(28, 58)
+            life = random.uniform(13, 28)
+        elif kind == "Cherry blossom":
+            speed = random.uniform(20, 45)
+            life = random.uniform(10, 22)
+        else:
+            speed = random.uniform(22, 56)
+            life = 100.0
+        return [random.uniform(0, self.width()), y, speed, random.uniform(0, 6.28),
+                random.randrange(4), 0.0, kind, random.uniform(0, 360),
+                random.uniform(-100, 100), life]
 
     def pile(self, key, width):
         n = max(3, int(width // STEP) + 1)
@@ -77,6 +120,7 @@ class Snow(QWidget):
         fg = system.foreground()
         self.fullscreen = any(h == fg and l <= 0 and t <= 0 and r >= self.width()
                               and b >= self.height() for h, (l, t, r, b) in wins)
+        self.paused = self.fullscreen and self.config["pause_fullscreen"]
         self.surfaces, above = [], []
         for h, (l, t, r, b) in wins:
             segs = [(max(l, 0), min(r, self.width()))]
@@ -90,28 +134,39 @@ class Snow(QWidget):
         self.surfaces.append(("floor", floor, 0, self.ground, [(0, self.width())]))
 
     def under(self, x, y):
-        """The pile under the pointer, as (key, column)."""
         for key, pile, left, top, segs in self.surfaces:
             i = int((x - left) // STEP)
             if (0 <= i < len(pile) and pile[i] > 1.5 and top - pile[i] - 7 <= y <= top + 2
                     and any(a <= x <= b for a, b in segs)):
                 return key, i
 
+    def surface_at(self, x, old_y, new_y, use_pile=True):
+        for surface in self.surfaces:
+            key, pile, left, top, segs = surface
+            if not any(a <= x <= b for a, b in segs):
+                continue
+            i = min(max(int((x - left) // STEP), 0), len(pile) - 1)
+            edge = top - pile[i] if use_pile else top
+            if old_y <= edge <= new_y:
+                return surface
+
     def tick(self, dt):
+        if self.paused:
+            return
         self.t += dt
         pos = self.mapFromGlobal(QCursor.pos())
         mx, my = pos.x(), pos.y()
         vx = (mx - self.mouse[0]) / dt if self.mouse and dt else 0.0
         self.mouse = (mx, my)
-        self.wind_x += (max(-900, min(900, vx)) - self.wind_x) * min(1, dt * 8)  # eased
+        self.wind_x += (max(-900, min(900, vx)) - self.wind_x) * min(1, dt * 8)
 
-        down = system.buttons()[0]
+        down = system.buttons()[0] if self.config["interaction"] else False
         pressed = down and not self.was_down
-        ball = None if self.fullscreen else self.balls.at(mx, my)
-        if not self.fullscreen:
+        ball = None if self.fullscreen or not self.config["interaction"] else self.balls.at(mx, my)
+        if self.config["interaction"] and not self.fullscreen:
             self.balls.tick(mx, my, down, pressed, dt)
-        hit = None if self.fullscreen or ball or self.balls.held else self.under(mx, my)
-        if hit and (pressed or abs(vx) >= 900):  # click or fast swipe collapses
+        hit = None if self.fullscreen or ball or self.balls.held or not self.config["interaction"] else self.under(mx, my)
+        if hit and (pressed or abs(vx) >= 900):
             key, i = hit
             reach = 40 if down and not self.was_down else 14
             old = self.slides.get(key)
@@ -147,94 +202,265 @@ class Snow(QWidget):
             c[5] -= dt
         self.clumps = [c for c in self.clumps if c[5] > 0 and c[1] < self.height()][-600:]
 
+        for drop in self.rain_streaks:
+            drop[1] += drop[2] * dt
+            drop[4] -= dt * .72
+        self.rain_streaks = [d for d in self.rain_streaks if d[4] > 0 and d[1] < self.height()]
+
         breeze = math.sin(self.t * .13) * 14 + math.sin(self.t * .41) * 7
-        for n, f in enumerate(self.flakes):
+        ambient = breeze + self.config["wind"] * 1.6
+        count = max(20, min(FLAKE_CAP, round(130 * self.config["intensity"])))
+        for n, f in enumerate(self.flakes[:count]):
+            kind = f[6]
+            if kind not in self.weather:
+                self.flakes[n] = self.flake()
+                continue
             dx, dy = f[0] - mx, f[1] - my
-            near = max(0.0, 1 - math.hypot(dx, dy) / 90)
+            near = max(0.0, 1 - math.hypot(dx, dy) / 90) if self.config["interaction"] else 0.0
             f[5] += (math.copysign(120, dx) + self.wind_x * .5) * near * dt * 4
             f[5] *= .96 ** (dt * 60)
             old = f[1]
-            f[1] += f[2] * dt
-            f[0] = (f[0] + (math.sin(self.t * .9 + f[3]) * 11 + breeze + f[5]) * dt) % self.width()
-            if self.land(f[0], old, f[1]) or f[1] > self.ground:
+            if kind == "Rain":
+                f[1] += f[2] * dt
+                f[0] = (f[0] + (ambient * .12 + self.config["wind"] * .55) * dt) % self.width()
+            else:
+                f[1] += f[2] * dt
+                f[0] = (f[0] + (math.sin(self.t * .9 + f[3]) * 11 + ambient + f[5]) * dt) % self.width()
+                f[7] += f[8] * dt * (1.2 if kind == "Autumn leaves" else .55)
+                f[9] -= dt
+
+            if kind == "Rain":
+                hit_surface = self.surface_at(f[0], old, f[1], use_pile=False)
+                if hit_surface:
+                    if hit_surface[0] != "floor":
+                        _key, _pile, left, top, _segs = hit_surface
+                        self.rain_streaks.append([f[0], top, random.uniform(85, 145),
+                                                  random.uniform(12, 25), 1.0])
+                    self.flakes[n] = self.flake()
+                elif f[1] > self.ground:
+                    self.flakes[n] = self.flake()
+            elif f[9] <= 0 or self.land(f[0], old, f[1]) or f[1] > self.ground:
                 self.flakes[n] = self.flake()
 
-        for pile in self.piles.values():  # settle into soft mounds
+        for pile in self.piles.values():
             k = min(.25, dt * 2)
             prev = pile[0]
             for i in range(1, len(pile) - 1):
                 here = pile[i]
-                pile[i] = max(0.0, here + ((prev + pile[i + 1]) / 2 - here) * k - .02 * dt)
+                decay = dt * .22 if self.config["melt"] else 0.0
+                pile[i] = max(0.0, here + ((prev + pile[i + 1]) / 2 - here) * k - .02 * dt - decay)
                 prev = here
         self.update()
 
     def land(self, x, old_y, new_y):
-        for _key, pile, left, top, segs in self.surfaces:
-            if any(a <= x <= b for a, b in segs):
-                i = min(max(int((x - left) // STEP), 0), len(pile) - 1)
-                if old_y <= top - pile[i] <= new_y:
-                    for d in range(-3, 4):
-                        if 0 < i + d < len(pile) - 1:
-                            pile[i + d] = min(MAX_PILE, pile[i + d] + 1.3 * math.exp(-d * d / 3))
-                    return True
-        return False
+        hit = self.surface_at(x, old_y, new_y)
+        if not hit:
+            return False
+        _key, pile, left, _top, _segs = hit
+        i = min(max(int((x - left) // STEP), 0), len(pile) - 1)
+        for d in range(-3, 4):
+            if 0 < i + d < len(pile) - 1:
+                pile[i + d] = min(MAX_PILE, pile[i + d] + 1.3 * math.exp(-d * d / 3))
+        return True
+
+    def paint_particle(self, p, f):
+        x, y, _speed, _phase, idx, _vx, kind, angle, _spin, _life = f
+        if kind == "Snow":
+            pm = self.sprites[idx]
+            p.drawPixmap(QPointF(x - pm.width() / 2, y - pm.height() / 2), pm)
+            return
+        if kind == "Rain":
+            p.setPen(QPen(QColor(177, 220, 255, 180), 1.25, Qt.SolidLine, Qt.RoundCap))
+            p.drawLine(QPointF(x, y - 8), QPointF(x + self.config["wind"] * .025, y + 2))
+            return
+
+        palette = ((221, 119, 45), (239, 160, 62), (186, 76, 40), (250, 199, 109))
+        if kind == "Cherry blossom":
+            palette = ((252, 188, 208), (245, 157, 188), (255, 220, 228), (228, 142, 174))
+        rgb = palette[idx]
+        p.save()
+        p.translate(x, y)
+        p.rotate(angle)
+        size = 2.1 + idx * .65
+        if kind == "Autumn leaves":
+            shape = QPainterPath(QPointF(0, -size * 1.7))
+            shape.cubicTo(size * 1.1, -size * 1.2, size * 1.25, size * .6, 0, size * 1.5)
+            shape.cubicTo(-size * 1.25, size * .6, -size * 1.1, -size * 1.2, 0, -size * 1.7)
+            p.setPen(QPen(QColor(255, 232, 192, 100), .6))
+            p.setBrush(QColor(*rgb, 235))
+            p.drawPath(shape)
+            p.setPen(QPen(QColor(255, 239, 207, 150), .55))
+            p.drawLine(QPointF(0, -size), QPointF(0, size))
+        else:
+            shape = QPainterPath(QPointF(0, -size * 1.5))
+            shape.cubicTo(size * .95, -size * .7, size * .9, size * .9, 0, size * 1.4)
+            shape.cubicTo(-size * .9, size * .9, -size * .95, -size * .7, 0, -size * 1.5)
+            alpha = max(45, min(235, int(235 * min(1, f[9] / 2.5))))
+            p.setPen(QPen(QColor(255, 255, 255, alpha // 2), .55))
+            p.setBrush(QColor(*rgb, alpha))
+            p.drawPath(shape)
+        p.restore()
 
     def paintEvent(self, _):
-        if self.fullscreen:
+        if self.paused:
             return
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(QPen(QColor(140, 175, 215, 140), 1))
-        p.setBrush(QColor(248, 251, 255, 245))
-        for _key, pile, left, top, segs in self.surfaces:
-            for a, b in segs:
-                first = max(int((a - left) // STEP), 0)
-                last = min(int((b - left) // STEP), len(pile) - 1)
-                if last - first < 2:
-                    continue
-                path = QPainterPath(QPointF(left + first * STEP, top))
-                for i in range(first, last):  # curves through midpoints
-                    path.quadTo(left + i * STEP, top - pile[i],
-                                left + (i + .5) * STEP, top - (pile[i] + pile[i + 1]) / 2)
-                path.lineTo(left + last * STEP, top)
-                p.drawPath(path)
+        p.setOpacity(self.config["opacity"] / 100)
+        pile_color = QColor(248, 251, 255, 245)
+        edge_color = QColor(140, 175, 215, 140)
+        if self.config["mode"] == "Autumn leaves":
+            pile_color, edge_color = QColor(233, 177, 91, 225), QColor(151, 88, 41, 145)
+        elif self.config["mode"] == "Cherry blossom":
+            pile_color, edge_color = QColor(255, 218, 229, 235), QColor(208, 135, 163, 155)
+        if any(kind != "Rain" for kind in self.weather):
+            p.setPen(QPen(edge_color, 1))
+            p.setBrush(pile_color)
+            for _key, pile, left, top, segs in self.surfaces:
+                for a, b in segs:
+                    first = max(int((a - left) // STEP), 0)
+                    last = min(int((b - left) // STEP), len(pile) - 1)
+                    if last - first < 2:
+                        continue
+                    path = QPainterPath(QPointF(left + first * STEP, top))
+                    for i in range(first, last):
+                        path.quadTo(left + i * STEP, top - pile[i],
+                                    left + (i + .5) * STEP, top - (pile[i] + pile[i + 1]) / 2)
+                    path.lineTo(left + last * STEP, top)
+                    p.drawPath(path)
         p.setPen(Qt.NoPen)
         for x, y, _vx, _vy, r, life in self.clumps:
             p.setBrush(QColor(240, 247, 255, int(255 * min(1, life))))
             p.drawEllipse(QPointF(x, y), r, r)
-        self.balls.paint(p)
-        for x, y, _s, _ph, i, _vx in self.flakes:
-            pm = self.sprites[i]
-            p.drawPixmap(QPointF(x - pm.width() / 2, y - pm.height() / 2), pm)
+        for x, y, _speed, length, life in self.rain_streaks:
+            alpha = max(0, min(150, int(150 * life)))
+            p.setPen(QPen(QColor(161, 208, 247, alpha), 1.5, Qt.SolidLine, Qt.RoundCap))
+            p.drawLine(QPointF(x, y - length), QPointF(x + 1, y))
+        if "Snow" in self.weather:
+            self.balls.paint(p)
+        for f in self.flakes[:max(20, min(FLAKE_CAP, round(130 * self.config["intensity"])))]:
+            self.paint_particle(p, f)
+
+
+def subtract(segments, a, b):
+    out = []
+    for s, e in segments:
+        if b <= s or a >= e:
+            out.append((s, e))
+            continue
+        if s < a:
+            out.append((s, a))
+        if b < e:
+            out.append((b, e))
+    return out
 
 
 def main():
     app = QApplication(sys.argv)
+    app.setApplicationName("Desktop Snow")
+    app.setOrganizationName("Irla Studio")
     app.setQuitOnLastWindowClosed(False)
     sprites = [sprite(*v) for v in ((2, 180), (3, 215), (4, 240), (6, 200))]
-    layers = [Snow(s, sprites) for s in app.screens()]
+    config = load_preferences()
+    layers = [Snow(screen, sprites, config) for screen in app.screens()]
 
     tray = QSystemTrayIcon(QIcon(sprite(16, 255)), app)
+    tray.setToolTip("Desktop Snow · weather for your desktop")
     menu = QMenu()
-    on = menu.addAction("Snow")
+    on = menu.addAction("Weather on")
     on.setCheckable(True)
     on.setChecked(True)
 
-    def switch(v):
-        for w in layers:
-            w.setVisible(v)
-            if not v:  # completely off: forget all snow and balls
-                w.piles.clear()
-                w.clumps.clear()
-                w.slides.clear()
-                w.balls = Balls(w)
-                w.scan()
+    def persist(values):
+        config.update(values)
+        stored = QSettings("Irla Studio", "Desktop Snow")
+        for key, value in values.items():
+            stored.setValue(key, value)
+        stored.sync()
+        for layer in layers:
+            layer.config = config
+            system.set_capture_visible(layer, not config["hide_capture"])
+            if "Snow" not in layer.weather:
+                layer.balls = Balls(layer)
+            if "Rain" not in layer.weather:
+                layer.rain_streaks.clear()
+            layer.update()
+        sync_weather_actions()
+        button.setVisible(not (config["pause_fullscreen"] and any(w.fullscreen for w in layers)))
+
+    def switch(enabled):
+        for layer in layers:
+            layer.setVisible(enabled)
+            if not enabled:
+                layer.piles.clear()
+                layer.clumps.clear()
+                layer.slides.clear()
+                layer.rain_streaks.clear()
+                layer.balls = Balls(layer)
+                layer.scan()
             else:
-                system.keep_on_top(w)
+                system.keep_on_top(layer)
         system.keep_on_top(button)
 
     on.toggled.connect(switch)
-    menu.addAction("Quit").triggered.connect(app.quit)
+    menu.addSeparator()
+
+    weather_menu = menu.addMenu("Weather mode")
+    weather_group = QActionGroup(weather_menu)
+    weather_group.setExclusive(True)
+
+    def change_mode(name):
+        mix = "" if config["mix"] == name else config["mix"]
+        persist({"mode": name, "mix": mix})
+        sync_weather_actions()
+
+    weather_actions = {}
+    for name in WEATHER:
+        action = weather_menu.addAction(name)
+        action.setCheckable(True)
+        weather_group.addAction(action)
+        action.triggered.connect(lambda _checked=False, value=name: change_mode(value))
+        weather_actions[name] = action
+
+    mix_menu = menu.addMenu("Blend with")
+    mix_group = QActionGroup(mix_menu)
+    mix_group.setExclusive(True)
+    mix_actions = {}
+    for name in ("",) + WEATHER:
+        action = mix_menu.addAction(name or "Off")
+        action.setCheckable(True)
+        mix_group.addAction(action)
+        action.triggered.connect(lambda _checked=False, value=name: change_mix(value))
+        mix_actions[name] = action
+
+    def change_mix(name):
+        persist({"mix": "" if name == config["mode"] else name})
+        sync_weather_actions()
+
+    def sync_weather_actions():
+        for name, action in weather_actions.items():
+            action.setChecked(name == config["mode"])
+        for name, action in mix_actions.items():
+            action.setChecked(name == config["mix"])
+            action.setEnabled(name == "" or name != config["mode"])
+
+    sync_weather_actions()
+    presets = menu.addMenu("Intensity")
+    for caption, intensity, wind in (("Soft snowfall", .55, -12),
+                                     ("Classic", 1.0, 0),
+                                     ("Winter wonderland", 1.7, 58)):
+        action = presets.addAction(caption)
+        action.triggered.connect(lambda _checked=False, i=intensity, w=wind:
+                                 persist({"intensity": i, "wind": w}))
+    menu.addSeparator()
+
+    def open_preferences():
+        dialog = PreferencesDialog(config, persist)
+        dialog.exec()
+
+    menu.addAction("Preferences…").triggered.connect(open_preferences)
+    menu.addSeparator()
+    menu.addAction("Quit Desktop Snow").triggered.connect(app.quit)
     tray.setContextMenu(menu)
     tray.show()
     button = Toggle(app.primaryScreen(), on)
@@ -245,16 +471,16 @@ def main():
     def frame():
         dt = min(clock.nsecsElapsed() / 1e9, .05)
         clock.restart()
-        for w in layers:
-            if w.isVisible():
-                w.tick(dt)
+        for layer in layers:
+            if layer.isVisible():
+                layer.tick(dt)
 
     def rescan():
-        for w in layers:
-            w.scan()
-            if w.isVisible():
-                system.keep_on_top(w)
-        button.setVisible(not any(w.fullscreen and w.isVisible() for w in layers))
+        for layer in layers:
+            layer.scan()
+            if layer.isVisible():
+                system.keep_on_top(layer)
+        button.setVisible(not (config["pause_fullscreen"] and any(w.fullscreen for w in layers)))
         system.keep_on_top(button)
 
     rescan()
