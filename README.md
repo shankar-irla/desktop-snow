@@ -75,10 +75,6 @@ Use the **[Actions](https://github.com/shankar-irla/desktop-snow/actions)** tab 
 - **Windows:** extract the artifact and run `DesktopSnow.exe`.
 - **macOS:** extract `DesktopSnow-mac.zip`, then open `DesktopSnow.app`. The app is unsigned; if macOS blocks it, use **System Settings → Privacy & Security → Open Anyway**.
 
-## A Shankar's project
-
-- [LinkedIn story carousel](share/linkedin/desktop-snow-linkedin-carousel.pdf)
-
 
 ## Project notes
 
