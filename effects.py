@@ -1,8 +1,8 @@
 """Snowballs (roll, grab, throw, shatter), snowmen and the on/off button."""
 import math, random
-from PySide6.QtCore import Qt, QPointF, QRectF
+from PySide6.QtCore import Qt, QPointF, QRectF, QTimer
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QRadialGradient
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 STEP, G, MAX_R = 5, 1500, 26
 ROLL_MAX = 900      # faster pointer swipes crumble instead of rolling
@@ -221,10 +221,11 @@ class Balls:
 
 
 class Toggle(QWidget):
-    """Small floating snowman: click to switch the whole effect on or off."""
-    def __init__(self, screen, action):
+    """Small floating snowman: click to toggle, double-click for preferences."""
+    def __init__(self, screen, action, on_double_click=None):
         super().__init__()
         self.action = action
+        self.on_double_click = on_double_click
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint |
                             Qt.Tool | Qt.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -232,13 +233,27 @@ class Toggle(QWidget):
         a = screen.availableGeometry()
         self.setGeometry(a.right() - 58, a.bottom() - 62, 44, 48)
         self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip("Snow on / off")
+        self.setToolTip("Click to toggle weather; double-click for preferences")
         action.toggled.connect(lambda _: self.update())
+        self.single_click = QTimer(self)
+        self.single_click.setSingleShot(True)
+        self.single_click.setInterval(QApplication.instance().styleHints().mouseDoubleClickInterval())
+        self.single_click.timeout.connect(self.action.toggle)
         self.show()
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
-            self.action.toggle()
+            self.single_click.start()
+            e.accept()
+
+    def mouseDoubleClickEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.single_click.stop()
+            if self.on_double_click:
+                self.on_double_click()
+            else:
+                self.action.toggle()
+            e.accept()
 
     def paintEvent(self, _):
         on = self.action.isChecked()

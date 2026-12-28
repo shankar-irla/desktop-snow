@@ -41,6 +41,7 @@ Choose one weather mode or blend two. Tune intensity, wind and opacity, then let
 - Pause when a full-screen app is active.
 - Hide effects from screenshots and screen sharing by default. Turn the setting off to include them.
 - Control weather from the system tray or menu bar. Settings stay on this device.
+- Click the floating snowman once to toggle weather. Double-click it to open Preferences; changes apply live.
 
 ## A peek under the snow
 
@@ -73,6 +74,11 @@ Use the **[Actions](https://github.com/shankar-irla/desktop-snow/actions)** tab 
 
 - **Windows:** extract the artifact and run `DesktopSnow.exe`.
 - **macOS:** extract `DesktopSnow-mac.zip`, then open `DesktopSnow.app`. The app is unsigned; if macOS blocks it, use **System Settings → Privacy & Security → Open Anyway**.
+
+## A Shankar's project
+
+- [LinkedIn story carousel](share/linkedin/desktop-snow-linkedin-carousel.pdf)
+
 
 ## Project notes
 

@@ -455,15 +455,25 @@ def main():
     menu.addSeparator()
 
     def open_preferences():
+        was_enabled = on.isChecked()
+        for layer in layers:
+            layer.setVisible(False)
         dialog = PreferencesDialog(config, persist)
-        dialog.exec()
+        dialog.setWindowFlags(dialog.windowFlags() | Qt.WindowStaysOnTopHint)
+        try:
+            dialog.exec()
+        finally:
+            for layer in layers:
+                layer.setVisible(was_enabled)
+                if was_enabled:
+                    system.keep_on_top(layer)
 
     menu.addAction("Preferences…").triggered.connect(open_preferences)
     menu.addSeparator()
     menu.addAction("Quit Desktop Snow").triggered.connect(app.quit)
     tray.setContextMenu(menu)
     tray.show()
-    button = Toggle(app.primaryScreen(), on)
+    button = Toggle(app.primaryScreen(), on, open_preferences)
 
     clock = QElapsedTimer()
     clock.start()
