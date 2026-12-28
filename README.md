@@ -76,7 +76,7 @@ Use the **[Actions](https://github.com/shankar-irla/desktop-snow/actions)** tab 
 
 ## Project notes
 
-Desktop Snow is an independent project. It does not collect data, use accounts or make network requests. It is inspired by the small seasonal details that make a desktop feel alive and is not affiliated with SnowHush or any other desktop weather app.
+Desktop Snow is an independent project. It does not collect data, use accounts or make network requests. It is inspired by the small seasonal details that make a desktop feel alive and is not affiliated with any other desktop weather app.
 
 <p align="center">
   <b>Designed &amp; developed by I G Siva Shankar and Vivek Chittibothula</b><br>
