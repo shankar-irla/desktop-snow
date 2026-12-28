@@ -46,6 +46,6 @@ python desktop_snow.py
 ---
 
 <p align="center">
-  <b>Designed &amp; developed by I G Siva Shankar</b><br>
+  <b>Designed &amp; developed by I G Siva Shankar and Vivek Chittibothula</b><br>
   <a href="https://shankar-irla.vercel.app/">Portfolio</a> · <a href="https://github.com/shankar-irla">GitHub</a>
 </p>
