@@ -98,6 +98,7 @@ class Snow(QWidget):
         self.ground = area.bottom() - screen.geometry().top() + 1
         self.sprites, self.config = sprites, config
         self.piles, self.surfaces = {}, []
+        self._click_through = True
         self.clumps, self.slides, self.rain_streaks = [], {}, []
         self.fullscreen = self.paused = False
         self.t, self.mouse, self.wind_x, self.was_down = 0.0, None, 0.0, False
@@ -136,8 +137,22 @@ class Snow(QWidget):
             self.piles[key] = [0.0] * n
         return self.piles[key]
 
+    def set_click_through(self, enabled):
+        enabled = bool(enabled)
+        if self._click_through == enabled:
+            return
+        system.click_through(self, enabled)
+        self._click_through = enabled
+
+    def set_interaction_cursor(self, interactive, pressed):
+        shape = (Qt.ClosedHandCursor if pressed else Qt.OpenHandCursor) \
+            if interactive else Qt.ArrowCursor
+        if self.cursor().shape() != shape:
+            self.setCursor(shape)
+
     def scan(self):
         wins = system.list_windows(self)
+        live_handles = {handle for handle, _bounds in wins}
         fg = system.foreground()
         self.fullscreen = any(h == fg and l <= 0 and t <= 0 and r >= self.width()
                               and b >= self.height() for h, (l, t, r, b) in wins)
@@ -153,6 +168,9 @@ class Snow(QWidget):
                 self.surfaces.append((h, self.pile(h, r - l), l, t, segs))
         floor = self.pile("floor", self.width())
         self.surfaces.append(("floor", floor, 0, self.ground, [(0, self.width())]))
+        for handle in tuple(self.piles):
+            if handle != "floor" and handle not in live_handles:
+                del self.piles[handle]
 
     def under(self, x, y):
         for key, pile, left, top, segs in self.surfaces:
@@ -195,9 +213,8 @@ class Snow(QWidget):
                 self.slides[key] = [i, 0.0, reach]
         self.was_down = down
         grab = bool(hit or ball or self.balls.held)
-        system.click_through(self, not grab)
-        if grab:
-            self.setCursor(Qt.ClosedHandCursor if down else Qt.OpenHandCursor)
+        self.set_click_through(not grab)
+        self.set_interaction_cursor(grab, down)
 
         tops = {s[0]: s for s in self.surfaces}
         for key, slide in list(self.slides.items()):
@@ -411,6 +428,7 @@ def main():
 
     def switch(enabled):
         for layer in layers:
+            layer.set_click_through(True)
             layer.setVisible(enabled)
             if not enabled:
                 layer.piles.clear()
@@ -562,7 +580,7 @@ def main():
         button.shutdown()
         tray.hide()
         for layer in layers:
-            system.click_through(layer, True)
+            layer.set_click_through(True)
             layer.hide()
             layer.close()
 

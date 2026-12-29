@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/banner.svg" alt="Desktop Snow — atmospheric weather, right on your desktop" width="100%"></p>
+<p align="center"><img src="assets/banner.svg" alt="Spark24 — atmospheric weather, right on your desktop" width="100%"></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6" alt="Windows 10 and 11">
@@ -9,14 +9,14 @@
 
 ## Weather that belongs on your desktop
 
-Desktop Snow adds a quiet, interactive weather layer to your Windows or Mac desktop. Snow settles on window edges, leaves and petals drift past, and rain traces the tops of your windows. The overlay stays click-through until you reach a drift or snowball.
+Spark24 adds a quiet, interactive weather layer to your Windows or Mac desktop. Snow settles on window edges, leaves and petals drift past, and rain traces the tops of your windows. The overlay stays click-through until you reach a drift or snowball.
 
 Choose one weather mode or blend two. Tune intensity, wind and opacity, then let the scene run in the background while you work.
 
 ## See it in action
 
 <p align="center"><img src="assets/desktop-preview.jpg" alt="A snowy desktop with drifting flakes and tiny snowmen" width="100%"></p>
-<p align="center"><sub>Desktop Snow running over a winter desktop.</sub></p>
+<p align="center"><sub>Spark24 running over a winter desktop.</sub></p>
 
 <p align="center"><img src="assets/demo.gif" alt="Snow settling on windows and parting under the cursor" width="100%"></p>
 <p align="center"><sub>Snow settles on window edges, then parts and sprays when you sweep through it.</sub></p>
@@ -33,7 +33,7 @@ Choose one weather mode or blend two. Tune intensity, wind and opacity, then let
 
 ## Tune the details
 
-<p align="center"><img src="assets/preferences-preview.png" alt="Desktop Snow preferences for weather, intensity, wind, opacity, interaction, melting and privacy" width="460"></p>
+<p align="center"><img src="assets/preferences-preview.png" alt="Weather preferences for intensity, wind, opacity, interaction, melting and privacy" width="460"></p>
 
 - Adjust **intensity**, **wind** and **opacity** from Preferences or use a quick mood preset.
 - Enable gentle melt so drifts recede over time.
@@ -57,6 +57,8 @@ A one-time first-launch tip explains these controls.
 ## A peek under the snow
 
 Each particle has its own pace and phase. Surface checks let the weather settle on window edges while the overlay remains transparent everywhere else.
+
+Spark24 removes pile data for window handles that are no longer present, restores the normal cursor after leaving an interactive drift, and only changes the operating-system click-through setting when interaction state changes.
 
 <p align="center"><img src="assets/code-highlight.svg" alt="Code view of the surface collision check in desktop_snow.py" width="100%"></p>
 
@@ -89,15 +91,19 @@ python -B -m unittest -v test_toggle
 
 These checks exercise Qt interaction events. They do not verify native overlay click-through or multi-monitor behavior on every operating system.
 
+Stage 2 also received focused offscreen checks for rain travel at 30 and 60 simulation steps per second, closed-window pile cleanup, cursor transitions, and click-through state changes. These focused checks are not part of the snowman test command above.
+
 Use the **[Actions](https://github.com/shankar-irla/desktop-snow/actions)** tab to download the latest build artifact.
 
 - **Windows:** extract the artifact and run `DesktopSnow.exe`.
 - **macOS:** extract `DesktopSnow-mac.zip`, then open `DesktopSnow.app`. The app is unsigned; if macOS blocks it, use **System Settings → Privacy & Security → Open Anyway**.
 
+The current workflow still uses the legacy `DesktopSnow` artifact names; installer and release naming will be updated during the packaging stages.
+
 
 ## Project notes
 
-Desktop Snow is an independent project. It does not collect data, use accounts or make network requests. It is inspired by the small seasonal details that make a desktop feel alive and is not affiliated with any other desktop weather app.
+Spark24 is an independent project. It does not collect data, use accounts or make network requests. It is inspired by the small seasonal details that make a desktop feel alive and is not affiliated with any other desktop weather app.
 
 <p align="center">
   <b>Designed &amp; developed by I G Siva Shankar and Vivek Chittibothula</b><br>

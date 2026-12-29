@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 310" role="img" aria-labelledby="title description">
-  <title id="title">Desktop Snow</title>
+  <title id="title">Spark24</title>
   <desc id="description">A premium desktop weather layer for snow, leaves, rain and cherry blossom.</desc>
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#091222"/><stop offset=".58" stop-color="#142b4b"/><stop offset="1" stop-color="#273f64"/></linearGradient>
@@ -22,7 +22,7 @@
     <g transform="translate(320 120)"><circle cy="12" r="10" fill="#eaf4ff"/><circle cy="-2" r="7" fill="#f7fbff"/><circle cx="-2" cy="-4" r="1" fill="#17253a"/><circle cx="2" cy="-4" r="1" fill="#17253a"/><path d="M0 0l5 2" stroke="#ed9860" stroke-width="2"/></g>
   </g>
   <text x="62" y="112" fill="#91c9ff" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" letter-spacing="3">A LITTLE WEATHER, EVERYWHERE</text>
-  <text x="58" y="175" fill="#f4f8ff" font-family="Segoe UI,Arial,sans-serif" font-size="55" font-weight="700" letter-spacing="-1">Desktop Snow</text>
+  <text x="58" y="175" fill="#f4f8ff" font-family="Segoe UI,Arial,sans-serif" font-size="55" font-weight="700" letter-spacing="-1">Spark24</text>
   <text x="62" y="211" fill="#b8cbe4" font-family="Segoe UI,Arial,sans-serif" font-size="18">Atmospheric weather for your whole desktop.</text>
   <g font-family="Segoe UI,Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.2">
     <rect x="62" y="246" width="78" height="31" rx="15.5" fill="#d9eeff" fill-opacity=".12" stroke="#d9eeff" stroke-opacity=".25"/><text x="101" y="266" fill="#d8edff" text-anchor="middle">SNOW</text>
