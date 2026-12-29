@@ -1,6 +1,6 @@
 """Snowballs (roll, grab, throw, shatter), snowmen and the on/off button."""
 import math, random
-from PySide6.QtCore import Qt, QPointF, QRectF, QTimer
+from PySide6.QtCore import Qt, QEvent, QPoint, QPointF, QRectF, QElapsedTimer, QTimer
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QRadialGradient
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -221,39 +221,250 @@ class Balls:
 
 
 class Toggle(QWidget):
-    """Small floating snowman: click to toggle, double-click for preferences."""
-    def __init__(self, screen, action, on_double_click=None):
+    """Floating snowman with explicit click, hold, and drag interaction states."""
+
+    IDLE, PRESSED, WAITING_CLICK, DRAGGING, LONG_PRESS, CONFIRMING, DOUBLE_CLICK = range(7)
+    LONG_PRESS_MS = 1500
+
+    def __init__(self, screen, action, on_double_click=None, on_long_press=None,
+                 saved_position=None, position_changed=None):
         super().__init__()
         self.action = action
         self.on_double_click = on_double_click
+        self.on_long_press = on_long_press
+        self.position_changed = position_changed
+        self.state = self.IDLE
+        self._shutting_down = False
+        self._press_global = QPoint()
+        self._drag_offset = QPoint()
+        self._progress = 0.0
+        self._hold_clock = QElapsedTimer()
+
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint |
                             Qt.Tool | Qt.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_MacAlwaysShowToolWindow)
-        a = screen.availableGeometry()
-        self.setGeometry(a.right() - 58, a.bottom() - 62, 44, 48)
+        self.resize(48, 52)
         self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip("Click to toggle weather; double-click for preferences")
-        action.toggled.connect(lambda _: self.update())
+        self.setToolTip(
+            "Click to toggle weather · double-click for preferences · "
+            "hold 1.5 seconds to close · drag to move"
+        )
+        action.toggled.connect(lambda _checked: self.update())
+
+        app = QApplication.instance()
         self.single_click = QTimer(self)
         self.single_click.setSingleShot(True)
-        self.single_click.setInterval(QApplication.instance().styleHints().mouseDoubleClickInterval())
-        self.single_click.timeout.connect(self.action.toggle)
+        self.single_click.setInterval(app.styleHints().mouseDoubleClickInterval())
+        self.single_click.timeout.connect(self._single_click_elapsed)
+        self.hold_timer = QTimer(self)
+        self.hold_timer.setSingleShot(True)
+        self.hold_timer.setInterval(self.LONG_PRESS_MS)
+        self.hold_timer.timeout.connect(self._long_press_elapsed)
+        self.progress_timer = QTimer(self)
+        self.progress_timer.setInterval(16)
+        self.progress_timer.timeout.connect(self._refresh_hold_progress)
+
+        self._restore_position(screen, saved_position)
+        app.applicationStateChanged.connect(self._application_state_changed)
         self.show()
 
+    def _restore_position(self, fallback_screen, saved_position):
+        screen = fallback_screen or QApplication.primaryScreen()
+        if not screen:
+            self.move(24, 24)
+            return
+        area = screen.availableGeometry()
+        if saved_position:
+            name, x_ratio, y_ratio = saved_position
+            matched = next((s for s in QApplication.screens() if s.name() == name), None)
+            screen = matched or screen
+            area = screen.availableGeometry()
+            x = area.left() + round(max(0.0, min(1.0, x_ratio)) * max(0, area.width() - self.width()))
+            y = area.top() + round(max(0.0, min(1.0, y_ratio)) * max(0, area.height() - self.height()))
+            self.move(x, y)
+        else:
+            self.move(area.right() - self.width() - 14,
+                      area.bottom() - self.height() - 14)
+        self._clamp_to_screen()
+
+    def _screen_for(self, top_left):
+        center = top_left + QPoint(self.width() // 2, self.height() // 2)
+        screen = QApplication.screenAt(center)
+        if screen:
+            return screen
+        screens = QApplication.screens()
+        if not screens:
+            return QApplication.primaryScreen()
+        return min(screens, key=lambda s: self._distance_to_rect(center, s.availableGeometry()))
+
+    @staticmethod
+    def _distance_to_rect(point, rect):
+        dx = max(rect.left() - point.x(), 0, point.x() - rect.right())
+        dy = max(rect.top() - point.y(), 0, point.y() - rect.bottom())
+        return dx * dx + dy * dy
+
+    def _clamp_to_screen(self, allow_gap=False):
+        center = self.pos() + QPoint(self.width() // 2, self.height() // 2)
+        screen = QApplication.screenAt(center)
+        if screen is None and allow_gap:
+            return
+        screen = screen or self._screen_for(self.pos())
+        if not screen:
+            return
+        area = screen.availableGeometry()
+        x = min(max(self.x(), area.left()), max(area.left(), area.right() - self.width() + 1))
+        y = min(max(self.y(), area.top()), max(area.top(), area.bottom() - self.height() + 1))
+        self.move(x, y)
+
+    def _save_position(self):
+        self._clamp_to_screen()
+        screen = self._screen_for(self.pos())
+        if not screen or not self.position_changed:
+            return
+        area = screen.availableGeometry()
+        x_span = max(1, area.width() - self.width())
+        y_span = max(1, area.height() - self.height())
+        self.position_changed((screen.name(),
+                               max(0.0, min(1.0, (self.x() - area.left()) / x_span)),
+                               max(0.0, min(1.0, (self.y() - area.top()) / y_span))))
+
+    def restore_default_position(self):
+        screen = QApplication.primaryScreen()
+        if not screen:
+            return
+        area = screen.availableGeometry()
+        self.move(area.right() - self.width() - 14,
+                  area.bottom() - self.height() - 14)
+        self._save_position()
+
+    def _stop_press_timers(self):
+        self.hold_timer.stop()
+        self.progress_timer.stop()
+        self._progress = 0.0
+        self.update()
+
+    def _single_click_elapsed(self):
+        if self._shutting_down or self.state != self.WAITING_CLICK:
+            return
+        self.state = self.IDLE
+        self.action.toggle()
+
+    def _refresh_hold_progress(self):
+        if self.state != self.PRESSED or not self._hold_clock.isValid():
+            self.progress_timer.stop()
+            return
+        self._progress = min(1.0, self._hold_clock.elapsed() / self.LONG_PRESS_MS)
+        self.update()
+
+    def _long_press_elapsed(self):
+        if self._shutting_down or self.state != self.PRESSED:
+            return
+        self.progress_timer.stop()
+        self._progress = 1.0
+        self.state = self.LONG_PRESS
+        self.update()
+        if self.on_long_press:
+            self.on_long_press()
+        else:
+            self.confirmation_finished()
+
+    def confirmation_finished(self):
+        if self._shutting_down:
+            return
+        self.state = self.IDLE
+        self._progress = 0.0
+        self.update()
+
+    def cancel_interaction(self, cancel_pending_click=True):
+        self._stop_press_timers()
+        if cancel_pending_click:
+            self.single_click.stop()
+        if not self._shutting_down:
+            self.state = self.IDLE
+
+    def shutdown(self):
+        self._shutting_down = True
+        self.cancel_interaction()
+        self.hide()
+
+    def _application_state_changed(self, state):
+        if state != Qt.ApplicationActive:
+            self.cancel_interaction()
+
+    def event(self, e):
+        if e.type() == QEvent.WindowDeactivate and self.state in (
+                self.PRESSED, self.DRAGGING, self.WAITING_CLICK):
+            self.cancel_interaction()
+        return super().event(e)
+
     def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton:
+        if e.button() != Qt.LeftButton or self._shutting_down:
+            e.ignore()
+            return
+        if self.state == self.CONFIRMING:
+            e.accept()
+            return
+        self._stop_press_timers()
+        self.state = self.PRESSED
+        self._press_global = e.globalPosition().toPoint()
+        self._drag_offset = self._press_global - self.frameGeometry().topLeft()
+        self._hold_clock.start()
+        self.hold_timer.start()
+        self.progress_timer.start()
+        e.accept()
+
+    def mouseMoveEvent(self, e):
+        if self.state not in (self.PRESSED, self.DRAGGING) or not (e.buttons() & Qt.LeftButton):
+            e.ignore()
+            return
+        global_pos = e.globalPosition().toPoint()
+        if self.state == self.PRESSED:
+            if (global_pos - self._press_global).manhattanLength() < QApplication.startDragDistance():
+                e.accept()
+                return
+            self.state = self.DRAGGING
+            self._stop_press_timers()
+        self.move(global_pos - self._drag_offset)
+        self._clamp_to_screen(allow_gap=True)
+        e.accept()
+
+    def mouseReleaseEvent(self, e):
+        if e.button() != Qt.LeftButton:
+            e.ignore()
+            return
+        if self.state == self.DRAGGING:
+            self._stop_press_timers()
+            self.state = self.IDLE
+            self._save_position()
+            e.accept()
+            return
+        if self.state == self.PRESSED:
+            self._stop_press_timers()
+            self.state = self.WAITING_CLICK
             self.single_click.start()
             e.accept()
+            return
+        if self.state in (self.LONG_PRESS, self.CONFIRMING, self.DOUBLE_CLICK):
+            self._stop_press_timers()
+            if self.state != self.CONFIRMING:
+                self.state = self.IDLE
+            e.accept()
+            return
+        e.accept()
 
     def mouseDoubleClickEvent(self, e):
-        if e.button() == Qt.LeftButton:
-            self.single_click.stop()
-            if self.on_double_click:
-                self.on_double_click()
-            else:
-                self.action.toggle()
-            e.accept()
+        if e.button() != Qt.LeftButton or self._shutting_down:
+            e.ignore()
+            return
+        self.single_click.stop()
+        self._stop_press_timers()
+        self.state = self.DOUBLE_CLICK
+        if self.on_double_click:
+            self.on_double_click()
+        else:
+            self.action.toggle()
+        e.accept()
 
     def paintEvent(self, _):
         on = self.action.isChecked()
@@ -261,12 +472,19 @@ class Toggle(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(40, 90, 150, 210) if on else QColor(90, 90, 100, 170))
-        p.drawEllipse(1, 3, 42, 42)
+        p.drawEllipse(3, 5, 42, 42)
         p.setBrush(QColor(255, 255, 255) if on else QColor(190, 190, 195))
-        p.drawEllipse(QPointF(22, 31), 11, 11)
-        p.drawEllipse(QPointF(22, 16), 8, 8)
+        p.drawEllipse(QPointF(24, 33), 11, 11)
+        p.drawEllipse(QPointF(24, 18), 8, 8)
         p.setBrush(QColor(40, 45, 60))
-        for x in (19, 25):
-            p.drawEllipse(QPointF(x, 14), 1.4, 1.4)
+        for x in (21, 27):
+            p.drawEllipse(QPointF(x, 16), 1.4, 1.4)
         p.setBrush(QColor(245, 135, 40))
-        p.drawEllipse(QPointF(23, 18), 2.6, 1.3)
+        p.drawEllipse(QPointF(25, 20), 2.6, 1.3)
+        if self._progress > 0:
+            p.setBrush(Qt.NoBrush)
+            p.setPen(QPen(QColor(225, 243, 255, 95), 3.2))
+            p.drawArc(QRectF(2.5, 2.5, 45, 45), 90 * 16, -360 * 16)
+            p.setPen(QPen(QColor(171, 222, 255), 3.2, Qt.SolidLine, Qt.RoundCap))
+            p.drawArc(QRectF(2.5, 2.5, 45, 45), 90 * 16,
+                      -round(360 * 16 * self._progress))

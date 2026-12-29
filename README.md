@@ -41,7 +41,18 @@ Choose one weather mode or blend two. Tune intensity, wind and opacity, then let
 - Pause when a full-screen app is active.
 - Hide effects from screenshots and screen sharing by default. Turn the setting off to include them.
 - Control weather from the system tray or menu bar. Settings stay on this device.
-- Click the floating snowman once to toggle weather. Double-click it to open Preferences; changes apply live.
+
+## Snowman controls
+
+The floating snowman stays available when weather is off:
+
+- **Click once** to turn weather on or off.
+- **Double-click** to open Preferences. The first click is held briefly so it does not toggle weather before Preferences opens.
+- **Drag** the snowman to move it. Its position is saved relative to that display and restored on the next launch.
+- **Hold for 1.5 seconds** to see the progress ring and choose whether to close the app.
+- Choose **Restore snowman position** in the system tray menu to return it to the default corner.
+
+A one-time first-launch tip explains these controls.
 
 ## A peek under the snow
 
@@ -69,6 +80,14 @@ The full particle simulation lives in [`desktop_snow.py`](desktop_snow.py#L143).
 pip install -r requirements.txt
 python desktop_snow.py
 ```
+
+Run the snowman interaction regression checks with:
+
+```bash
+python -B -m unittest -v test_toggle
+```
+
+These checks exercise Qt interaction events. They do not verify native overlay click-through or multi-monitor behavior on every operating system.
 
 Use the **[Actions](https://github.com/shankar-irla/desktop-snow/actions)** tab to download the latest build artifact.
 

@@ -8,7 +8,7 @@ from PySide6.QtGui import (
     QAction, QActionGroup, QColor, QCursor, QIcon, QPainter, QPainterPath, QPen,
     QPixmap, QRadialGradient,
 )
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon, QWidget
 
 import system
 from effects import Balls, Toggle
@@ -62,6 +62,27 @@ def load_preferences():
     result["wind"] = max(-100, min(100, result["wind"]))
     result["opacity"] = max(20, min(100, result["opacity"]))
     return result
+
+
+def load_snowman_position():
+    stored = QSettings("Irla Studio", "Desktop Snow")
+    if not stored.contains("snowman_x_ratio") or not stored.contains("snowman_y_ratio"):
+        return None
+    try:
+        return (str(stored.value("snowman_screen", "")),
+                float(stored.value("snowman_x_ratio", 1.0)),
+                float(stored.value("snowman_y_ratio", 1.0)))
+    except (TypeError, ValueError):
+        return None
+
+
+def save_snowman_position(position):
+    screen_name, x_ratio, y_ratio = position
+    stored = QSettings("Irla Studio", "Desktop Snow")
+    stored.setValue("snowman_screen", screen_name)
+    stored.setValue("snowman_x_ratio", x_ratio)
+    stored.setValue("snowman_y_ratio", y_ratio)
+    stored.sync()
 
 
 class Snow(QWidget):
@@ -468,12 +489,31 @@ def main():
                 if was_enabled:
                     system.keep_on_top(layer)
 
+    def request_close():
+        button.state = button.CONFIRMING
+        dialog = QMessageBox(
+            QMessageBox.Question,
+            "Close Spark24?",
+            "This will stop the weather and close the snowman control.",
+            QMessageBox.Yes | QMessageBox.No,
+            button,
+        )
+        dialog.setDefaultButton(QMessageBox.No)
+        dialog.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        if dialog.exec() == QMessageBox.Yes:
+            app.quit()
+        else:
+            button.confirmation_finished()
+
     menu.addAction("Preferences…").triggered.connect(open_preferences)
+    menu.addAction("Restore snowman position").triggered.connect(
+        lambda: button.restore_default_position())
     menu.addSeparator()
     menu.addAction("Quit Desktop Snow").triggered.connect(app.quit)
     tray.setContextMenu(menu)
     tray.show()
-    button = Toggle(app.primaryScreen(), on, open_preferences)
+    button = Toggle(app.primaryScreen(), on, open_preferences, request_close,
+                    load_snowman_position(), save_snowman_position)
 
     clock = QElapsedTimer()
     clock.start()
@@ -501,6 +541,33 @@ def main():
         timer.timeout.connect(fn)
         timer.start(ms)
         timers.append(timer)
+
+    def show_first_use_tip():
+        stored = QSettings("Irla Studio", "Desktop Snow")
+        if stored.value("snowman_tip_shown", False, type=bool):
+            return
+        stored.setValue("snowman_tip_shown", True)
+        stored.sync()
+        QMessageBox.information(
+            button,
+            "Meet your desktop snowman",
+            "Click to turn the weather on or off. Double-click to open Preferences. "
+            "Drag the snowman to move it. Hold it for 1.5 seconds to close Spark24.",
+            QMessageBox.Ok,
+        )
+
+    def shutdown():
+        for timer in timers:
+            timer.stop()
+        button.shutdown()
+        tray.hide()
+        for layer in layers:
+            system.click_through(layer, True)
+            layer.hide()
+            layer.close()
+
+    app.aboutToQuit.connect(shutdown)
+    QTimer.singleShot(700, show_first_use_tip)
     sys.exit(app.exec())
 
 
